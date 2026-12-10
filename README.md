@@ -1,48 +1,73 @@
-# Cyber Security Engineering — Live Demo
+# Cyber Security Engineering — Final Live Demonstration
 
 **Application 3 | Sadikul Islam Khan**  
 **Target duration:** 3 minutes 30 seconds  
-**Environment:** Ubuntu VM — already configured
+**Presentation order:** PowerPoint → Ubuntu VM demonstration
 
-> [!note] Recording plan
-> Demonstrate the existing security controls only. No installations, rebuilding, or repetition of AZM's encryption and logging demonstration. Rehearse once before recording.
+> [!important] Before recording
+> Your VM, Docker containers, Firefox and Wireshark are already working. Do not repeat the setup during the recording. Keep all three applications open and use `Alt + Tab` to switch between them. Keep this note on your other screen.
 
-## Step 1 — Verify the running containers
-**00:00–00:20 | 20 seconds**
+## Timing guide
 
-Open the Ubuntu terminal and run:
+| Demo | Action | Time |
+|---|---|---|
+| 1 | Running containers | 00:00–00:20 |
+| 2 | Firefox HTTPS and certificate | 00:20–00:50 |
+| 3 | TLS 1.3 success | 00:50–01:20 |
+| 4 | TLS 1.1 rejection | 01:20–01:45 |
+| 5 | HTTP and direct Flask rejection | 01:45–02:10 |
+| 6 | Wireshark capture | 02:10–02:50 |
+| 7 | Container hardening and conclusion | 02:50–03:30 |
 
-```bash
-cd ~/Engineering/final-app
-docker-compose -p engineering-final ps
-```
+## Before pressing Record — off camera
 
-**Expected:** Both Flask and Nginx show `Up`. Only Nginx is published to the host, on `127.0.0.1:443`.
+- [ ] Both containers are running.
+- [ ] Firefox is open at `https://127.0.0.1/` or `https://localhost/` (use whichever verified HTTPS address worked during rehearsal).
+- [ ] Wireshark is open with the **Loopback: lo** interface available.
+- [ ] Terminal is in `~/Engineering/final-app`.
+- [ ] No passwords, private keys or encryption keys are visible.
+- [ ] This note is ready on the second screen.
 
-> [!quote] Narration
-> I will now demonstrate the hardened application. Both Flask and Nginx are running, with only Nginx published on the local host.
-
-**Next:** Switch to Firefox at **00:20**.
+If you have restarted the VM again, use the recovery commands at the bottom of this note before recording.
 
 ---
 
-## Step 2 — Demonstrate HTTPS in Firefox
-**00:20–00:50 | 30 seconds**
+## Step 1 — Running containers
 
-1. Open Firefox inside Ubuntu.
-2. Visit `https://localhost/`.
-3. Click the padlock beside the address bar.
-4. Open the connection security information and show that the certificate is trusted.
+**00:00–00:20 | Terminal**
 
-> [!quote] Narration
-> The application is accessible over HTTPS, and Firefox trusts the certificate issued by our local certificate authority.
+```bash
+docker-compose -p engineering-final ps
+```
 
-**Next:** Return to the terminal at **00:50**.
+**Show:** Both Flask and Nginx are `Up`; Nginx has the host mapping `127.0.0.1:443->443/tcp`, whereas Flask has no published host port.
+
+> [!quote] Say
+> I will now demonstrate the hardened deployment. Both containers are running, and only Nginx is published on the local host.
+
+**Transition:** Switch to Firefox at 00:20.
+
+---
+
+## Step 2 — Firefox HTTPS and certificate
+
+**00:20–00:50 | Firefox**
+
+1. Show the already loaded application at the working HTTPS address.
+2. Click the padlock beside the address bar.
+3. Click **Connection secure**. If readily available, open **More Information → View Certificate**.
+4. Show the certificate issuer, **Engineering Lab CA**. Do not spend time hunting for menus if the secure connection is already visible.
+
+> [!quote] Say
+> The application is accessible through HTTPS. Firefox trusts our local certificate authority, which authenticates the server in this lab environment.
+
+**Transition:** Return to Terminal at 00:50.
 
 ---
 
 ## Step 3 — Successful TLS 1.3 connection
-**00:50–01:20 | 30 seconds**
+
+**00:50–01:20 | Terminal**
 
 ```bash
 openssl s_client -connect 127.0.0.1:443 \
@@ -52,7 +77,7 @@ openssl s_client -connect 127.0.0.1:443 \
 -verify_return_error -brief </dev/null
 ```
 
-**Expected output from our previous tests:**
+**Expected output (excerpt):**
 
 ```text
 CONNECTION ESTABLISHED
@@ -62,17 +87,18 @@ Verification: OK
 Verified peername: localhost
 ```
 
-Point at the protocol version, cipher suite and verification result.
+The other configured AES-GCM suite is also a valid result if negotiated.
 
-> [!quote] Narration
+> [!quote] Say
 > OpenSSL confirms a successful TLS 1.3 connection using an allowed AES-GCM cipher suite, with successful certificate verification.
 
-**Next:** Stay in the terminal at **01:20**.
+**Transition:** Stay in Terminal for Step 4 at 01:20.
 
 ---
 
 ## Step 4 — Reject outdated TLS
-**01:20–01:45 | 25 seconds**
+
+**01:20–01:45 | Terminal**
 
 ```bash
 openssl s_client -connect 127.0.0.1:443 \
@@ -81,103 +107,80 @@ openssl s_client -connect 127.0.0.1:443 \
 -brief </dev/null
 ```
 
-**Expected output:**
+**Expected output (excerpt):**
 
 ```text
 tlsv1 alert protocol version
 SSL alert number 70
 ```
 
-> [!important] This error is intentional.
-> A server protocol-version alert demonstrates rejection of the outdated TLS version. A client-side error alone would not establish this.
+> [!note] Expected failure
+> The protocol-version alert is intentional: the server is rejecting the outdated protocol. The security-level option applies only to this test client, not the server configuration.
 
-> [!quote] Narration
-> When I attempt to connect using TLS 1.1, the server rejects the connection, confirming that the outdated protocol is disabled.
+> [!quote] Say
+> When I attempt to connect using TLS 1.1, the server rejects the connection. This confirms that the outdated protocol is disabled.
 
-**Next:** Stay in the terminal at **01:45**.
-
----
-
-## Step 5 — HTTPS enforcement and direct Flask access
-**01:45–02:10 | 25 seconds**
-
-Run:
-
-```bash
-curl -4 --noproxy '*' -I http://localhost:443/
-```
-
-**Expected:**
-
-```text
-HTTP/1.1 400 Bad Request
-```
-
-Then run:
-
-```bash
-curl --noproxy '*' --max-time 5 \
--I http://127.0.0.1:5000/
-```
-
-**Expected:**
-
-```text
-Connection refused
-```
-
-> [!quote] Narration
-> Unencrypted HTTP requests on port 443 are rejected, and direct access to the Flask service is refused. This prevents direct access through the tested host port.
-
-**Next:** Open Wireshark at **02:10**.
+**Transition:** Stay in Terminal for Step 5 at 01:45.
 
 ---
 
-## Step 6 — Wireshark demonstration
-**02:10–02:50 | 40 seconds**
+## Step 5 — Reject plaintext HTTP and direct Flask access
 
-Open Wireshark:
+**01:45–02:10 | Terminal**
+
+Run both commands:
 
 ```bash
-wireshark &
+curl -4 --noproxy '*' --max-time 5 -I http://localhost:443/
 ```
 
-1. Double-click the **Loopback: lo** interface.
+Expected: `HTTP/1.1 400 Bad Request`.
+
+```bash
+curl --noproxy '*' --max-time 5 -I http://127.0.0.1:5000/
+```
+
+Expected: `Connection refused`.
+
+> [!quote] Say
+> Plain HTTP on port 443 is rejected, and direct access to Flask on port 5000 is refused. This demonstrates that the tested host ports cannot be used to bypass the intended HTTPS entry point.
+
+**Transition:** Switch to Wireshark at 02:10.
+
+---
+
+## Step 6 — Wireshark network verification
+
+**02:10–02:50 | Wireshark and Terminal**
+
+1. Double-click **Loopback: lo** to start capturing.
 2. Type `tls` into the display filter and press Enter.
-3. Return to the terminal.
-4. Generate HTTPS traffic using the following command:
+3. Switch to Terminal and run:
 
 ```bash
-env -u SSLKEYLOGFILE curl -4 \
+env -u SSLKEYLOGFILE curl -4 --noproxy '*' \
 --cacert ~/Engineering/lab-ca/ca.crt \
--s -o /dev/null \
--w "HTTPS Status: %{http_code}\n" \
+--max-time 10 -sS -o /dev/null \
+-w 'HTTPS Status: %{http_code}\n' \
 https://localhost/
 ```
 
-5. Return to Wireshark.
-6. Stop the capture using the red square button.
-7. Point to TLS 1.3 and Application Data records.
+4. Switch back to Wireshark and stop the capture with the red square.
+5. Point to the **TLSv1.3** protocol and **Application Data** rows.
 
-**Illustrative output:**
+> [!quote] Say
+> Wireshark captures TLS 1.3 traffic and encrypted application data. This demonstrates transport encryption between the client and Nginx.
 
-| Protocol | Info |
-| --- | --- |
-| TLSv1.3 | Client Hello |
-| TLSv1.3 | Server Hello |
-| TLSv1.3 | Change Cipher Spec |
-| TLSv1.3 | Application Data |
-| TLSv1.3 | Application Data |
+> [!tip] If no packets appear
+> Ensure capture is running on `lo`, then repeat the curl command. If time is tight, use the Wireshark evidence already shown in your PowerPoint rather than troubleshooting on camera.
 
-> [!quote] Narration
-> Wireshark shows TLS 1.3 traffic and encrypted application data, demonstrating transport encryption between the client and Nginx.
-
-**Next:** Return to the terminal at **02:50**.
+**Transition:** Return to Terminal at 02:50.
 
 ---
 
 ## Step 7 — Container hardening and conclusion
-**02:50–03:30 | 40 seconds**
+
+**02:50–03:30 | Terminal**
 
 ```bash
 docker-compose -p engineering-final exec -T flask id
@@ -187,52 +190,83 @@ docker-compose -p engineering-final exec -T flask id
 docker-compose -p engineering-final exec -T flask gunicorn --version
 ```
 
-```bash
-grep 'Total:' /tmp/final-flask-scan.txt
-```
-
-**Expected output from our previous tests:**
+Expected output:
 
 ```text
 uid=1001(appuser) gid=1001(appgroup)
 gunicorn (version 27.0.1)
 ```
 
-The previous Trivy scan reported 392 and 6 findings in its two report sections.
+If time permits, show the live security headers:
 
-> [!tip] Optional Trivy command
-> If the temporary scan file no longer exists, skip the third command. The PowerPoint already contains the scan evidence.
+```bash
+curl -4 --noproxy '*' --max-time 5 \
+--cacert ~/Engineering/lab-ca/ca.crt -sS -I https://localhost/
+```
 
-> [!quote] Narration
-> Finally, the application runs through Gunicorn under a non-root user, reducing its privileges. The vulnerability assessment demonstrates measurable improvements, although some vulnerabilities still require remediation. This concludes my security assessment and practical demonstration. Thank you.
+Point to `Strict-Transport-Security` and `X-Frame-Options: DENY`.
+
+> [!quote] Say
+> Finally, the application runs through Gunicorn under a non-root user, reducing its privileges. Our security assessment also showed fewer reported Flask image vulnerabilities, although further remediation is required. This concludes my practical demonstration. Thank you.
 
 **Stop recording at approximately 03:30.**
 
 ---
 
-## Quick timing reference
+## Backup evidence — optional, not required during the recording
 
-| Step | Demonstration | Time |
-| --- | --- | --- |
-| 1 | Running containers | 00:00–00:20 |
-| 2 | Firefox HTTPS and certificate | 00:20–00:50 |
-| 3 | TLS 1.3 accepted | 00:50–01:20 |
-| 4 | TLS 1.1 rejected | 01:20–01:45 |
-| 5 | HTTP and direct Flask access rejected | 01:45–02:10 |
-| 6 | Wireshark | 02:10–02:50 |
-| 7 | Non-root execution and conclusion | 02:50–03:30 |
+The previous Trivy report may have disappeared when the VM restarted. Check it off camera if needed:
 
-## Rehearsal checklist
+```bash
+if [ -f /tmp/final-flask-scan.txt ]; then
+  grep 'Total:' /tmp/final-flask-scan.txt
+else
+  echo 'Temporary scan report unavailable; use PowerPoint evidence.'
+fi
+```
 
-- [ ] Both containers running
-- [ ] Firefox HTTPS working
+Do not run a new Trivy scan during the recording. Your slides already contain the original and final results.
+
+## Recovery commands — only if the VM restarts again
+
+Run these off camera:
+
+```bash
+cd ~/Engineering/final-app
+sudo systemctl start docker
+docker-compose -p engineering-final up -d
+docker-compose -p engineering-final ps
+```
+
+```bash
+curl -4 --noproxy '*' --cacert ~/Engineering/lab-ca/ca.crt \
+--max-time 10 -sS -o /dev/null \
+-w 'HTTPS Status: %{http_code}\n' https://localhost/
+```
+
+Expected: `HTTPS Status: 200`.
+
+Open Firefox and Wireshark if not already open:
+
+```bash
+firefox https://127.0.0.1/ &
+wireshark &
+```
+
+If Firefox hangs but curl returns 200, check Firefox's Network Settings and the working IPv4 address. Temporarily use **No proxy** if needed, noting the original setting for restoration afterwards. Do not bypass certificate warnings or rebuild the application.
+
+## Final rehearsal checklist
+
+- [ ] Running containers shown
+- [ ] Firefox secure connection shown
 - [ ] TLS 1.3 accepted
 - [ ] TLS 1.1 rejected
-- [ ] Plain HTTP on port 443 rejected
+- [ ] Plain HTTP rejected
 - [ ] Direct Flask access refused
-- [ ] Wireshark capturing TLS traffic
-- [ ] Gunicorn and non-root user verified
-- [ ] Trivy report available (optional)
+- [ ] Wireshark TLS Application Data shown
+- [ ] Non-root user and Gunicorn shown
+- [ ] Conclusion delivered
+- [ ] Recording saved and checked
 
-> [!warning] Before recording
-> Rehearse all seven steps. Only narrate results that you actually observe. No additional assessment screenshots are necessary; screenshots during rehearsal are for troubleshooting.
+> [!success] Target
+> PowerPoint: 3:30 + practical demonstration: 3:30 = approximately 7:00 total. Timings are rehearsal targets; do not rush or claim tests passed unless their output supports that conclusion.
